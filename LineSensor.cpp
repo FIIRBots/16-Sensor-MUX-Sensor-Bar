@@ -12,6 +12,7 @@ public:
     void calibrate(bool calibrate);
     void SerialPrintData();
     long getLinePosition();
+    void SerialPrintEEPROMData();
 
 private:
     uint8_t SIG, S0, S1, S2, S3;
@@ -29,10 +30,17 @@ private:
     const int sensorWeight[16] = {0, 1000, 2000, 3000, 4000, 5000, 6000, 7000, 8000, 9000, 10000, 11000, 12000, 13000, 14000, 15000};
     const int sensorThreshold = 150;
 
+    
+    /*float kalman_x = 7500.0;
+    float kalman_P = 1.0;
+    float kalman_Q = 0.125;
+    float kalman_R = 30.0;*/
+
     int readMux(int channel);
     void saveCalibration();
     void loadCalibration();
     bool isSerial();
+    float applyKalman(float measurement);
 };
 
 void LineSensor::SetLineSensor(uint8_t sig, uint8_t s0, uint8_t s1, uint8_t s2, uint8_t s3) {
@@ -57,7 +65,7 @@ int LineSensor::readMux(int channel) {
         {0,0,0,1}, // 2
         {0,0,1,1}, // 3
         {0,0,1,0}, // 4
-        {0,1,1,0}, // 5
+        {0,1,1,0}, // 5 
         {0,1,1,1}, // 6
         {0,1,0,1}, // 7
         {0,1,0,0}, // 8
@@ -142,15 +150,17 @@ long LineSensor::getLinePosition() {
         if (raw > max_value) max_value = raw;
     }
 
-    long linePosition = (total > 0) ? (weightSum / total) : -1;
+    long rawLinePosition = (total > 0) ? (weightSum / total) : -1;
 
-    if (max_value < 150 || linePosition == -1) {
-        linePosition = (lastLinePosition > 8000) ? 15000 : 0;
+    if (max_value < sensorThreshold || rawLinePosition == -1) {
+        rawLinePosition = (lastLinePosition > 7500) ? 15000 : 0;
     } else {
-        lastLinePosition = linePosition;
+        lastLinePosition = rawLinePosition;
     }
 
-    return linePosition;
+    return rawLinePosition;
+
+    //return (long)applyKalman((float)rawLinePosition);
 }
 
 void LineSensor::saveCalibration() {
@@ -175,10 +185,34 @@ void LineSensor::loadCalibration() {
         addr += sizeof(uint16_t);
     }
 }
+ 
+void LineSensor::SerialPrintEEPROMData() {
+    if(isSerial()) {
+        Serial.println("EEPROM Calibration Data:");
+
+        int addr = 0;
+        for (int i = 0; i < sensorCount; i++) {
+            uint16_t minVal, maxVal;
+
+            EEPROM.get(addr, minVal);
+            addr += sizeof(uint16_t);
+
+            EEPROM.get(addr, maxVal);
+            addr += sizeof(uint16_t);
+
+            Serial.print("Sensor ");
+            Serial.print(i);
+            Serial.print(": Min = ");
+            Serial.print(minVal);
+            Serial.print("|  Max = ");
+            Serial.println(maxVal);
+        }
+    }
+}
 
 void LineSensor::SerialPrintData() {
     bool lineDetected = false;
-
+    
     if(isSerial()) {
         Serial.print("Sensor Values: ");
 
@@ -215,5 +249,14 @@ void LineSensor::SerialPrintData() {
 bool LineSensor::isSerial() {
     return Serial;
 }
+
+/*float LineSensor::applyKalman(float measurement) {
+    kalman_P = kalman_P + kalman_Q;
+    float K = kalman_P / (kalman_P + kalman_R);
+    kalman_x = kalman_x + K * (measurement - kalman_x);
+    kalman_P = (1 - K) * kalman_P; 
+
+    return kalman_x;
+}*/
 
 #endif
