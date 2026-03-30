@@ -10,7 +10,7 @@
 * **Debug Tools:** Easy Serial printing of normalized values and EEPROM data.
 * **Kalman Filter:** To smooth out the LinePosition the Kalman filter can be used, but it must be tunned.
 
-## 🛠 Pin Configuration
+## Pin Configuration
 
 | Microcontroller Pin | Multiplexer Pin | Function |
 | :--- | :--- | :--- |
